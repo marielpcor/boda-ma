@@ -157,6 +157,12 @@ function showMsg(el, text, type) {
 }
 function setMsg(text, type) { showMsg(msg, text, type); }
 
+// Diagnóstico temporal: si el servidor envía "detail", lo mostramos junto al error.
+function errorText(data) {
+  const base = (data && data.error) || 'Ocurrió un error.';
+  return data && data.detail ? base + ' — ' + data.detail : base;
+}
+
 // Resume la respuesta del servidor en un mensaje legible.
 function summarize(data) {
   const parts = [];
@@ -203,7 +209,7 @@ form.addEventListener('submit', async (e) => {
   showMsg(pasteMsg, 'Agregando…', '');
   try {
     const { ok, data } = await postSongs({ by, url, name });
-    if (!ok) { showMsg(pasteMsg, data.error || 'Ocurrió un error.', 'err'); return; }
+    if (!ok) { showMsg(pasteMsg, errorText(data), 'err'); return; }
     const s = summarize(data);
     showMsg(pasteMsg, s.text, s.ok ? 'ok' : 'err');
     if (data.added && data.added.length) urlInput.value = '';
@@ -327,7 +333,7 @@ addSelectedBtn.addEventListener('click', async () => {
   try {
     const items = [...selected.values()];
     const { ok, data } = await postSongs({ by, items });
-    if (!ok) { setMsg(data.error || 'Ocurrió un error.', 'err'); return; }
+    if (!ok) { setMsg(errorText(data), 'err'); return; }
     const s = summarize(data);
     setMsg(s.text, s.ok ? 'ok' : 'err');
     // Limpia la selección y los resultados

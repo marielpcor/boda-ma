@@ -236,7 +236,10 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && pathname === '/api/songs') {
     // Solo la lista de canciones (la bitácora NO se expone aquí).
     try { return sendJson(res, 200, { songs: await backend.getSongs() }); }
-    catch (e) { return sendJson(res, 500, { error: 'Error en el servidor.' }); }
+    catch (e) {
+      console.error('[GET /api/songs] falló:', e && e.message);
+      return sendJson(res, 500, { error: 'Error en el servidor.', detail: e && e.message });
+    }
   }
   if (req.method === 'GET' && pathname === '/api/log') {
     // Bitácora privada: requiere la clave.
@@ -246,11 +249,17 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 401, { error: 'Clave incorrecta.' });
     }
     try { return sendJson(res, 200, { log: await backend.getLog() }); }
-    catch (e) { return sendJson(res, 500, { error: 'Error en el servidor.' }); }
+    catch (e) {
+      console.error('[GET /api/log] falló:', e && e.message);
+      return sendJson(res, 500, { error: 'Error en el servidor.', detail: e && e.message });
+    }
   }
   if (req.method === 'POST' && pathname === '/api/songs') {
     try { return await addSong(req, res); }
-    catch (e) { return sendJson(res, 500, { error: 'Error en el servidor.' }); }
+    catch (e) {
+      console.error('[POST /api/songs] falló:', e && e.message);
+      return sendJson(res, 500, { error: 'Error en el servidor.', detail: e && e.message });
+    }
   }
   if (req.method === 'GET' && pathname === '/api/sources') {
     // Qué plataformas de búsqueda están disponibles.
