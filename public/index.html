@@ -121,7 +121,12 @@ https://open.spotify.com/track/..."></textarea>
     <section class="card" id="lista">
       <div class="section-head">
         <h2 class="section-title">Lista de canciones <span class="count" id="song-count">0</span></h2>
+        <div class="export-actions">
+          <button type="button" class="btn-link" id="export-excel" title="Descargar en Excel (CSV)">⬇️ Excel</button>
+          <button type="button" class="btn-link" id="export-pdf" title="Descargar / imprimir en PDF">🖨️ PDF</button>
+        </div>
       </div>
+      <p class="section-hint">Descarga la lista (nombre, artista y enlace) para compartirla con el DJ.</p>
       <ul class="song-list" id="song-list"></ul>
       <p class="empty-state" id="songs-empty">Aún no hay canciones. ¡Sé el primero en agregar una! 🎵</p>
     </section>

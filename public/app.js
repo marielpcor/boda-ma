@@ -18,6 +18,11 @@ const songList = document.getElementById('song-list');
 const songsEmpty = document.getElementById('songs-empty');
 const songCount = document.getElementById('song-count');
 
+// Exportar (para el DJ)
+const exportExcelBtn = document.getElementById('export-excel');
+const exportPdfBtn = document.getElementById('export-pdf');
+let allSongs = []; // última lista cargada, para exportar
+
 // Recuerda el nombre de quien usa el sitio (sin login).
 // Se conserva aunque refresque la página; solo se borra si limpia la caché.
 const SAVED_NAME = 'boda_ma_nombre';
@@ -85,18 +90,22 @@ function formatDate(iso) {
   }
 }
 
-function renderSongs(songs) {
-  songCount.textContent = songs.length;
-  songList.innerHTML = '';
-  songsEmpty.hidden = songs.length > 0;
-
-  // Las más pedidas (favoritas) primero; a igualdad, las más antiguas arriba.
-  const ordered = songs.slice().sort((a, b) => {
+// Las más pedidas (favoritas) primero; a igualdad, las más antiguas arriba.
+function sortSongs(songs) {
+  return songs.slice().sort((a, b) => {
     const ra = a.requests || 1;
     const rb = b.requests || 1;
     if (rb !== ra) return rb - ra;
     return new Date(a.addedAt) - new Date(b.addedAt);
   });
+}
+
+function renderSongs(songs) {
+  songCount.textContent = songs.length;
+  songList.innerHTML = '';
+  songsEmpty.hidden = songs.length > 0;
+
+  const ordered = sortSongs(songs);
 
   ordered.forEach((s, i) => {
     const reqs = s.requests || 1;
@@ -145,7 +154,9 @@ async function loadData() {
   try {
     const res = await fetch('/api/songs');
     const data = await res.json();
-    renderSongs(data.songs || []);
+    allSongs = data.songs || [];
+    renderSongs(allSongs);
+    updateExportButtons();
   } catch (e) {
     console.error('No se pudo cargar la lista', e);
   }
@@ -348,6 +359,122 @@ addSelectedBtn.addEventListener('click', async () => {
     updateAddButton();
   }
 });
+
+// ========== EXPORTAR PARA EL DJ ==========
+function updateExportButtons() {
+  const has = allSongs.length > 0;
+  if (exportExcelBtn) exportExcelBtn.disabled = !has;
+  if (exportPdfBtn) exportPdfBtn.disabled = !has;
+}
+
+// Separa "Canción — Artista" (como lo guarda el buscador). Si no hay " — ", deja el artista vacío.
+function splitNameArtist(name) {
+  const s = String(name || '');
+  const i = s.indexOf(' — ');
+  if (i !== -1) return { title: s.slice(0, i).trim(), artist: s.slice(i + 3).trim() };
+  return { title: s.trim(), artist: '' };
+}
+
+// Filas ordenadas (favoritas primero), listas para exportar.
+function exportRows() {
+  return sortSongs(allSongs).map((s, i) => {
+    const { title, artist } = splitNameArtist(s.name);
+    return {
+      num: i + 1,
+      cancion: title,
+      artista: artist,
+      plataforma: s.platform || '',
+      pedidos: s.requests || 1,
+      agregadaPor: s.addedBy || '',
+      enlace: s.url || '',
+    };
+  });
+}
+
+function csvCell(v) {
+  const s = String(v == null ? '' : v);
+  return '"' + s.replace(/"/g, '""') + '"';
+}
+
+function downloadExcel() {
+  if (!allSongs.length) return;
+  const rows = exportRows();
+  const headers = ['#', 'Canción', 'Artista', 'Plataforma', 'Pedidos', 'Agregada por', 'Enlace'];
+  const lines = [headers.map(csvCell).join(',')];
+  rows.forEach((r) => {
+    lines.push([r.num, r.cancion, r.artista, r.plataforma, r.pedidos, r.agregadaPor, r.enlace]
+      .map(csvCell).join(','));
+  });
+  // BOM (﻿) para que Excel muestre bien las tildes y la ñ.
+  const csv = '﻿' + lines.join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'Canciones-Boda-M-y-A.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function buildPrintHtml(rows) {
+  const fecha = new Date().toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
+  const body = rows.map((r) => `
+    <tr>
+      <td class="n">${r.num}</td>
+      <td>${escapeHtml(r.cancion)}${r.pedidos >= 2 ? ' <span class="fav">⭐ x' + r.pedidos + '</span>' : ''}</td>
+      <td>${escapeHtml(r.artista)}</td>
+      <td class="plat">${escapeHtml(r.plataforma)}</td>
+      <td class="lnk"><a href="${escapeHtml(r.enlace)}">${escapeHtml(r.enlace)}</a></td>
+    </tr>`).join('');
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8" />
+<title>Lista de canciones · Boda M & A</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; color: #2b2b2b; margin: 28px; }
+  h1 { font-size: 22px; margin: 0 0 2px; color: #9C7E4D; }
+  .sub { color: #666; font-size: 13px; margin: 0 0 18px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #e3ddd0; vertical-align: top; }
+  th { background: #5d6e63; color: #fff; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  td.n { color: #999; width: 34px; }
+  td.plat { white-space: nowrap; color: #555; }
+  td.lnk { max-width: 260px; }
+  td.lnk a { color: #3a6ea5; font-size: 11px; word-break: break-all; text-decoration: none; }
+  .fav { color: #bfa068; font-size: 11px; white-space: nowrap; }
+  tr:nth-child(even) td { background: #faf8f3; }
+  @media print { a { color: #3a6ea5; } body { margin: 12mm; } }
+</style></head><body>
+  <h1>Lista de canciones · Boda M &amp; A</h1>
+  <p class="sub">${rows.length} canciones · generada el ${fecha}</p>
+  <table>
+    <thead><tr><th>#</th><th>Canción</th><th>Artista</th><th>Plataforma</th><th>Enlace</th></tr></thead>
+    <tbody>${body}</tbody>
+  </table>
+  <script>window.addEventListener('load', function(){ setTimeout(function(){ window.print(); }, 350); });<\/script>
+</body></html>`;
+}
+
+function exportPdf() {
+  if (!allSongs.length) return;
+  const html = buildPrintHtml(exportRows());
+  let w = window.open('', '_blank');
+  if (!w) {
+    // Si el navegador bloquea la ventana emergente, abrimos un archivo temporal.
+    const blob = new Blob([html], { type: 'text/html' });
+    w = window.open(URL.createObjectURL(blob), '_blank');
+    if (!w) { setMsg('Permite las ventanas emergentes para generar el PDF.', 'err'); return; }
+    return;
+  }
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+}
+
+if (exportExcelBtn) exportExcelBtn.addEventListener('click', downloadExcel);
+if (exportPdfBtn) exportPdfBtn.addEventListener('click', exportPdf);
+updateExportButtons();
 
 loadSources();
 loadData();

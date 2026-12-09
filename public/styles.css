@@ -122,7 +122,8 @@ main {
   padding: 2px 12px;
   font-weight: 500;
 }
-.section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.export-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .section-hint { color: var(--muted); font-size: 0.92rem; margin: 6px 0 14px; }
 
 /* ===== Intro / fotos ===== */
